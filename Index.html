@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Cloud Tasks — Sandeep</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+
+:root{
+  --bg1:#B8E4FF;
+  --bg2:#E8D5FF;
+  --bg3:#FFD9EC;
+  --text:#2D2150;
+  --panel:#FFFFFFDD;
+  --muted:#7B6FA0;
+  --faint:rgba(45,33,80,0.1);
+}
+
+body{
+  font-family:'Nunito',sans-serif;
+  min-height:100vh;
+  overflow:hidden;
+  background: linear-gradient(160deg,#B8E4FF 0%,#D4BBFF 40%,#FFB8D9 75%,#FFD9B8 100%);
+  color:var(--text);
+  user-select:none;
+}
+
+/* animated sky gradient */
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 20%, rgba(255,255,255,0.35) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 40% at 80% 80%, rgba(255,200,240,0.4) 0%, transparent 70%);
+  pointer-events:none;
+}
+
+/* tiny floating stars/sparkles in sky */
+.sparkle{
+  position:fixed;
+  border-radius:50%;
+  pointer-events:none;
+  animation:twinkle 3s ease-in-out infinite;
+}
+@keyframes twinkle{
+  0%,100%{opacity:0.2;transform:scale(1);}
+  50%{opacity:0.9;transform:scale(1.4);}
+}
+
+#canvas{position:fixed;inset:0;overflow:hidden;}
+
+/* ── CLOUD SHAPE ── */
+.cloud-wrap{
+  position:absolute;
+  cursor:pointer;
+  transition:filter 0.2s;
+}
+.cloud-wrap:hover{filter:brightness(1.08) saturate(1.2);}
+.cloud-wrap:active{transform:scale(0.95);}
+
+.cloud-svg{
+  width:100%;height:100%;
+  overflow:visible;
+  filter:drop-shadow(0 8px 24px rgba(0,0,0,0.12));
+}
+
+.cloud-label{
+  font-size:clamp(9px,1.9vmin,13px);
+  font-weight:800;
+  text-align:center;
+  fill:rgba(255,255,255,0.95);
+  paint-order:stroke fill;
+  stroke:rgba(0,0,0,0.08);
+  stroke-width:3px;
+}
+
+.cloud-meta{
+  font-size:clamp(7px,1.5vmin,10px);
+  font-weight:700;
+  text-align:center;
+  fill:rgba(255,255,255,0.72);
+}
+
+/* float animations */
+@keyframes fl1{0%,100%{transform:translate(0,0);}33%{transform:translate(10px,-14px);}66%{transform:translate(-8px,-8px);}}
+@keyframes fl2{0%,100%{transform:translate(0,0);}25%{transform:translate(-12px,-18px);}75%{transform:translate(9px,-10px);}}
+@keyframes fl3{0%,100%{transform:translate(0,0);}40%{transform:translate(7px,-20px);}80%{transform:translate(-10px,-6px);}}
+@keyframes fl4{0%,100%{transform:translate(0,0);}50%{transform:translate(6px,-16px);}}
+@keyframes fl5{0%,100%{transform:translate(0,0);}30%{transform:translate(-7px,-22px);}70%{transform:translate(11px,-12px);}}
+
+/* pop */
+@keyframes popCloud{
+  0%  {transform:scale(1);opacity:1;}
+  30% {transform:scale(1.3) rotate(5deg);opacity:0.8;}
+  60% {transform:scale(1.6) rotate(-5deg);opacity:0.4;}
+  100%{transform:scale(0.2);opacity:0;}
+}
+.cloud-wrap.popping{animation:popCloud 0.5s ease-out forwards !important;pointer-events:none;}
+
+/* ripple */
+@keyframes poof{
+  from{opacity:0.8;transform:scale(0.5);}
+  to{opacity:0;transform:scale(2);}
+}
+.poof-ring{
+  position:absolute;
+  border-radius:50%;
+  border:3px solid rgba(255,255,255,0.7);
+  animation:poof 0.55s ease-out forwards;
+  pointer-events:none;
+}
+
+/* ── PANEL ── */
+#panel{
+  position:fixed;top:0;right:0;
+  height:100vh;width:290px;
+  background:var(--panel);
+  backdrop-filter:blur(20px);
+  border-left:1.5px solid rgba(255,255,255,0.6);
+  display:flex;flex-direction:column;
+  padding:1.4rem 1.2rem;
+  z-index:100;
+  box-shadow:-4px 0 30px rgba(100,60,180,0.1);
+  transition:transform 0.35s cubic-bezier(.22,1,.36,1);
+}
+#panel.collapsed{transform:translateX(260px);}
+
+#panel-toggle{
+  position:absolute;left:-44px;top:50%;
+  transform:translateY(-50%);
+  background:var(--panel);
+  backdrop-filter:blur(20px);
+  border:1.5px solid rgba(255,255,255,0.6);
+  border-right:none;
+  color:var(--text);
+  width:44px;height:64px;
+  border-radius:16px 0 0 16px;
+  cursor:pointer;
+  font-size:20px;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:-3px 0 14px rgba(100,60,180,0.1);
+}
+
+#panel h1{font-size:20px;font-weight:900;color:var(--text);letter-spacing:-0.3px;}
+#panel .sub{font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.09em;margin-top:2px;margin-bottom:1.2rem;}
+
+label{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:4px;margin-top:11px;}
+
+input[type=text],select{
+  width:100%;
+  background:rgba(255,255,255,0.6);
+  border:1.5px solid rgba(180,140,255,0.3);
+  border-radius:10px;
+  color:var(--text);
+  font-family:'Nunito',sans-serif;
+  font-size:13px;font-weight:600;
+  padding:8px 11px;
+  outline:none;
+  transition:border-color 0.15s,background 0.15s;
+}
+input:focus,select:focus{border-color:rgba(140,80,255,0.6);background:rgba(255,255,255,0.9);}
+select option{background:#f5f0ff;color:#2D2150;}
+
+.size-row{display:flex;gap:5px;}
+.sz{
+  flex:1;padding:8px 4px 6px;
+  background:rgba(255,255,255,0.5);
+  border:1.5px solid rgba(180,140,255,0.25);
+  border-radius:10px;
+  color:var(--muted);
+  font-family:'Nunito',sans-serif;
+  font-size:14px;font-weight:800;
+  cursor:pointer;text-align:center;
+  transition:all 0.15s;
+  line-height:1;
+}
+.sz:hover{background:rgba(255,255,255,0.85);color:var(--text);}
+.sz.active{border-color:rgba(140,80,255,0.7);color:var(--text);background:#fff;box-shadow:0 2px 10px rgba(140,80,255,0.2);}
+.sz-lbl{font-size:7px;display:block;opacity:0.55;margin-top:2px;font-weight:600;}
+
+.btn-add{
+  margin-top:13px;width:100%;padding:11px;
+  background:linear-gradient(135deg,#A855F7,#EC4899);
+  color:#fff;
+  border:none;border-radius:12px;
+  font-family:'Nunito',sans-serif;
+  font-size:13px;font-weight:900;
+  cursor:pointer;letter-spacing:0.04em;
+  box-shadow:0 4px 16px rgba(168,85,247,0.35);
+  transition:opacity 0.15s,transform 0.1s;
+}
+.btn-add:hover{opacity:0.9;}
+.btn-add:active{transform:scale(0.98);}
+
+#done-list{margin-top:1rem;flex:1;overflow-y:auto;min-height:0;}
+#done-list h3{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:7px;}
+.done-item{font-size:11px;font-weight:600;color:var(--muted);padding:5px 0;border-bottom:1px solid var(--faint);display:flex;align-items:center;gap:6px;}
+.done-item::before{content:'☁';font-size:11px;color:#A855F7;}
+
+#stats-bar{
+  position:fixed;bottom:1.4rem;left:1.4rem;
+  display:flex;gap:8px;z-index:50;
+}
+.stat-pill{
+  background:rgba(255,255,255,0.72);
+  backdrop-filter:blur(10px);
+  border:1.5px solid rgba(255,255,255,0.6);
+  border-radius:20px;
+  padding:5px 14px;
+  font-size:11px;font-weight:800;
+  color:var(--muted);
+  box-shadow:0 2px 12px rgba(100,60,180,0.1);
+}
+.stat-pill span{color:var(--text);}
+
+#toast{
+  position:fixed;top:1.4rem;left:50%;
+  transform:translateX(-50%) translateY(-90px);
+  background:rgba(255,255,255,0.92);
+  border:1.5px solid rgba(168,85,247,0.4);
+  color:#7C3AED;
+  padding:10px 24px;
+  border-radius:30px;
+  font-size:13px;font-weight:800;
+  box-shadow:0 4px 20px rgba(168,85,247,0.2);
+  transition:transform 0.38s cubic-bezier(.22,1,.36,1);
+  z-index:200;white-space:nowrap;pointer-events:none;
+}
+#toast.show{transform:translateX(-50%) translateY(0);}
+
+#hint{
+  position:fixed;bottom:1.4rem;left:50%;
+  transform:translateX(-50%);
+  font-size:10px;font-weight:700;
+  color:rgba(45,33,80,0.35);
+  letter-spacing:0.06em;text-transform:uppercase;
+  pointer-events:none;white-space:nowrap;
+}
+</style>
+</head>
+<body>
+
+<div id="canvas"></div>
+
+<div id="stats-bar">
+  <div class="stat-pill">Floating <span id="s-active">0</span></div>
+  <div class="stat-pill">Cleared <span id="s-done">0</span></div>
+</div>
+
+<div id="hint">click clouds to progress · clear to complete · drag to move</div>
+<div id="toast">☁️ Task complete!</div>
+
+<div id="panel">
+  <button id="panel-toggle" onclick="togglePanel()">☁</button>
+  <h1>Cloud Tasks ☁️</h1>
+  <div class="sub">Sandeep · my workspace</div>
+
+  <label>Task name</label>
+  <input type="text" id="inp-title" placeholder="What needs doing?"/>
+
+  <label>Deadline (optional)</label>
+  <input type="text" id="inp-deadline" placeholder="e.g. May 10"/>
+
+  <label>Effort — clicks to clear</label>
+  <div class="size-row">
+    <button class="sz" onclick="setSz(1,this)">1<span class="sz-lbl">quick</span></button>
+    <button class="sz" onclick="setSz(2,this)">2<span class="sz-lbl">easy</span></button>
+    <button class="sz active" onclick="setSz(3,this)">3<span class="sz-lbl">mid</span></button>
+    <button class="sz" onclick="setSz(4,this)">4<span class="sz-lbl">hard</span></button>
+    <button class="sz" onclick="setSz(5,this)">5<span class="sz-lbl">heavy</span></button>
+  </div>
+
+  <label>Color vibe</label>
+  <select id="inp-color">
+    <option value="cotton">🌸 Cotton Pink — personal</option>
+    <option value="sky" selected>💙 Sky Blue — in progress</option>
+    <option value="lavender">💜 Lavender — creative</option>
+    <option value="mint">💚 Mint — research</option>
+    <option value="peach">🍑 Peach — waiting</option>
+    <option value="lemon">💛 Lemon — quick task</option>
+    <option value="storm">🌩 Storm — urgent</option>
+  </select>
+
+  <button class="btn-add" onclick="addCloud()">Float it ☁️</button>
+
+  <div id="done-list">
+    <h3>Cleared ✓</h3>
+    <div id="done-items"></div>
+  </div>
+</div>
+
+<script>
+// ── COLOR PALETTES ──
+const PALETTES = {
+  cotton:   { main:'#FFB3D9', light:'#FFD9EE', dark:'#FF85C0', text:'#7A1248', ring:'#FF69B4' },
+  sky:      { main:'#6EC6FF', light:'#B3E5FF', dark:'#1E90FF', text:'#0A3F6B', ring:'#42A5F5' },
+  lavender: { main:'#C3A0FF', light:'#E5D5FF', dark:'#9B59FF', text:'#3A1F7A', ring:'#AB47BC' },
+  mint:     { main:'#80E8C0', light:'#C2F5E2', dark:'#26C77A', text:'#0A4D30', ring:'#26C77A' },
+  peach:    { main:'#FFBB80', light:'#FFD9B3', dark:'#FF8C42', text:'#7A3210', ring:'#FF8C42' },
+  lemon:    { main:'#FFE566', light:'#FFF5B3', dark:'#F5C400', text:'#5A4200', ring:'#F5C400' },
+  storm:    { main:'#8899BB', light:'#BCC8E0', dark:'#445577', text:'#1A2240', ring:'#5566AA' },
+};
+
+const SIZE_W  = { 1:130, 2:165, 3:205, 4:250, 5:300 };
+const SIZE_H  = { 1:80,  2:100, 3:125, 4:152, 5:182 };
+const ANIMS   = ['fl1','fl2','fl3','fl4','fl5'];
+const DURS    = { 1:5,   2:6,   3:7,   4:8,   5:10  };
+
+let tasks   = JSON.parse(localStorage.getItem('cloud_tasks_v1') || '[]');
+let done    = JSON.parse(localStorage.getItem('cloud_done_v1')  || '[]');
+let selSz   = 3;
+let panelOpen = true;
+
+function togglePanel(){
+  panelOpen = !panelOpen;
+  document.getElementById('panel').classList.toggle('collapsed', !panelOpen);
+  document.getElementById('panel-toggle').textContent = panelOpen ? '✕' : '☁';
+}
+
+function setSz(n, el){
+  selSz = n;
+  document.querySelectorAll('.sz').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function randPos(w, h){
+  const pw  = panelOpen ? 295 : 35;
+  const mg  = 20;
+  const maxX = window.innerWidth - pw - w - mg;
+  const maxY = window.innerHeight - h - mg - 40;
+  return {
+    x: mg + Math.random() * Math.max(maxX - mg, 10),
+    y: mg + Math.random() * Math.max(maxY - mg, 10),
+  };
+}
+
+// ── CLOUD PATH GENERATOR ──
+// Generates a puffy cloud SVG path from bumps array
+// Each bump: [cx%, cy%, r%] relative to width/height
+function cloudPath(W, H){
+  // We'll use a union of circles trick via clipPath or just hand-craft a nice cloud shape
+  // Cloud shape as SVG path for given W x H
+  // Bumps positioned to make a fun fluffy cloud
+  return null; // using circle-union approach below
+}
+
+function buildCloudSVG(W, H, pal, progress){
+  // Define cloud bumps as (cx, cy, r) in absolute coords within W x H
+  // We'll create a clip region using multiple overlapping ellipses
+  // The "cloud" is made from a base ellipse + bumps on top
+  const bumps = getCloudBumps(W, H);
+  const ringR = Math.min(W, H) * 0.42;
+  const ringCx = W * 0.5;
+  const ringCy = H * 0.58;
+  const circ = 2 * Math.PI * ringR;
+  const dash = circ * progress;
+
+  // Build clipPath circles
+  const clipId = 'c' + Math.random().toString(36).slice(2,8);
+  let clipCircles = bumps.map(b =>
+    `<ellipse cx="${b.cx.toFixed(1)}" cy="${b.cy.toFixed(1)}" rx="${b.rx.toFixed(1)}" ry="${b.ry.toFixed(1)}"/>`
+  ).join('');
+
+  // Build visual circles with gradient
+  const gradId = 'g' + Math.random().toString(36).slice(2,8);
+
+  // Gloss highlight ellipse
+  const glossX = W * 0.28, glossY = H * 0.18, glossRx = W * 0.22, glossRy = H * 0.14;
+
+  return `
+<defs>
+  <clipPath id="${clipId}">
+    ${clipCircles}
+  </clipPath>
+  <radialGradient id="${gradId}" cx="40%" cy="30%" r="65%">
+    <stop offset="0%" stop-color="${pal.light}"/>
+    <stop offset="60%" stop-color="${pal.main}"/>
+    <stop offset="100%" stop-color="${pal.dark}"/>
+  </radialGradient>
+</defs>
+
+<!-- shadow -->
+<g clip-path="url(#${clipId})" transform="translate(3,6)" opacity="0.18">
+  ${bumps.map(b=>`<ellipse cx="${b.cx.toFixed(1)}" cy="${b.cy.toFixed(1)}" rx="${b.rx.toFixed(1)}" ry="${b.ry.toFixed(1)}" fill="#000"/>`).join('')}
+</g>
+
+<!-- cloud body -->
+<g clip-path="url(#${clipId})">
+  ${bumps.map(b=>`<ellipse cx="${b.cx.toFixed(1)}" cy="${b.cy.toFixed(1)}" rx="${b.rx.toFixed(1)}" ry="${b.ry.toFixed(1)}" fill="url(#${gradId})"/>`).join('')}
+  <!-- gloss -->
+  <ellipse cx="${glossX.toFixed(1)}" cy="${glossY.toFixed(1)}" rx="${glossRx.toFixed(1)}" ry="${glossRy.toFixed(1)}" fill="rgba(255,255,255,0.45)"/>
+</g>
+
+<!-- progress ring -->
+<circle
+  cx="${ringCx.toFixed(1)}" cy="${ringCy.toFixed(1)}" r="${ringR.toFixed(1)}"
+  fill="none"
+  stroke="${pal.ring}"
+  stroke-width="4"
+  stroke-dasharray="${dash.toFixed(2)} ${circ.toFixed(2)}"
+  stroke-linecap="round"
+  transform="rotate(-90 ${ringCx.toFixed(1)} ${ringCy.toFixed(1)})"
+  opacity="0.75"
+/>
+`;
+}
+
+function getCloudBumps(W, H){
+  // A set of overlapping ellipses forming a fluffy cloud
+  // Base rectangle area
+  const by = H * 0.55; // base y center
+  const bumps = [
+    // base wide ellipse
+    { cx: W*0.50, cy: by,      rx: W*0.46, ry: H*0.32 },
+    // left bump
+    { cx: W*0.20, cy: H*0.40,  rx: W*0.20, ry: H*0.28 },
+    // center-left bump
+    { cx: W*0.38, cy: H*0.25,  rx: W*0.22, ry: H*0.30 },
+    // center bump (tallest)
+    { cx: W*0.55, cy: H*0.18,  rx: W*0.20, ry: H*0.32 },
+    // right bump
+    { cx: W*0.72, cy: H*0.30,  rx: W*0.21, ry: H*0.28 },
+    // far right
+    { cx: W*0.84, cy: H*0.48,  rx: W*0.18, ry: H*0.24 },
+  ];
+  return bumps;
+}
+
+function buildCloud(task){
+  const pal  = PALETTES[task.color] || PALETTES.sky;
+  const W    = SIZE_W[task.size] || 205;
+  const H    = SIZE_H[task.size] || 125;
+  const pos  = task.pos || randPos(W, H);
+  const prog = task.clicks / task.size;
+  const anim = ANIMS[Math.floor(Math.random() * ANIMS.length)];
+  const dur  = DURS[task.size] || 7;
+  const delay= -(Math.random() * dur).toFixed(2);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'cloud-wrap';
+  wrap.dataset.id = task.id;
+  wrap.style.cssText = `
+    width:${W}px;height:${H}px;
+    left:${pos.x}px;top:${pos.y}px;
+    animation:${anim} ${dur}s ease-in-out ${delay}s infinite;
+  `;
+
+  // Text lines
+  const labelY   = H * 0.52;
+  const metaY    = H * 0.70;
+  const deadlineY= H * 0.82;
+
+  // Word wrap for label (max ~18 chars per line in svg)
+  const words = task.title.split(' ');
+  let lines = [], cur = '';
+  const maxChars = Math.floor(W / 8.5);
+  words.forEach(w => {
+    if ((cur + ' ' + w).trim().length > maxChars) { lines.push(cur.trim()); cur = w; }
+    else cur = (cur + ' ' + w).trim();
+  });
+  if (cur) lines.push(cur);
+  lines = lines.slice(0,3);
+
+  const lineH = 13;
+  const startY = labelY - ((lines.length - 1) * lineH / 2);
+  const labelSvg = lines.map((ln,i) =>
+    `<text x="${W/2}" y="${(startY + i*lineH).toFixed(1)}" text-anchor="middle" class="cloud-label" font-family="Nunito,sans-serif" font-weight="800" font-size="${Math.min(13, Math.max(9, W/16))}px" fill="${pal.text}">${escHtml(ln)}</text>`
+  ).join('');
+
+  const dlSvg = task.deadline
+    ? `<text x="${W/2}" y="${deadlineY.toFixed(1)}" text-anchor="middle" class="cloud-meta" font-family="Nunito,sans-serif" font-weight="700" font-size="${Math.min(10, Math.max(7,W/22))}px" fill="${pal.text}" opacity="0.55">⏱ ${escHtml(task.deadline)}</text>`
+    : '';
+
+  const svgContent = buildCloudSVG(W, H, pal, prog);
+
+  wrap.innerHTML = `<svg class="cloud-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
+    ${svgContent}
+    ${labelSvg}
+    <text x="${W/2}" y="${metaY.toFixed(1)}" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="700" font-size="${Math.min(10,Math.max(7,W/22))}px" fill="${pal.text}" opacity="0.6" id="meta-${task.id}">${task.clicks}/${task.size}</text>
+    ${dlSvg}
+  </svg>`;
+
+  wrap.addEventListener('click', e => {
+    if (wrap._dragged){ wrap._dragged=false; return; }
+    onClickCloud(task.id, wrap);
+  });
+  makeDraggable(wrap, task, W, H);
+  return wrap;
+}
+
+function onClickCloud(id, wrap){
+  const task = tasks.find(t => t.id === id);
+  if (!task) return;
+
+  // poof
+  const W = SIZE_W[task.size], H = SIZE_H[task.size];
+  const poof = document.createElement('div');
+  poof.className = 'poof-ring';
+  poof.style.cssText = `width:${Math.min(W,H)}px;height:${Math.min(W,H)}px;left:${(W-Math.min(W,H))/2}px;top:${(H-Math.min(W,H))/2}px;`;
+  wrap.appendChild(poof);
+  setTimeout(() => poof.remove(), 600);
+
+  task.clicks = Math.min(task.clicks + 1, task.size);
+  save();
+
+  if (task.clicks >= task.size){
+    wrap.classList.add('popping');
+    setTimeout(() => {
+      wrap.remove();
+      tasks = tasks.filter(t => t.id !== id);
+      done.unshift({ title: task.title, deadline: task.deadline });
+      if (done.length > 50) done = done.slice(0,50);
+      save(); renderDone(); updateStats();
+      showToast('☁️ "' + task.title + '" done!');
+    }, 520);
+  } else {
+    // update ring & meta
+    const pal  = PALETTES[task.color] || PALETTES.sky;
+    const W2   = SIZE_W[task.size];
+    const H2   = SIZE_H[task.size];
+    const ringR = Math.min(W2,H2) * 0.42;
+    const ringCx = W2 * 0.5, ringCy = H2 * 0.58;
+    const circ  = 2 * Math.PI * ringR;
+    const dash  = circ * (task.clicks / task.size);
+    const circle = wrap.querySelector('circle');
+    if (circle){
+      circle.setAttribute('stroke-dasharray', `${dash.toFixed(2)} ${circ.toFixed(2)}`);
+    }
+    const metaEl = wrap.querySelector(`#meta-${task.id}`);
+    if (metaEl) metaEl.textContent = `${task.clicks}/${task.size}`;
+
+    // bounce
+    wrap.style.transform = 'scale(1.12)';
+    setTimeout(() => { wrap.style.transform = ''; }, 160);
+  }
+}
+
+function makeDraggable(el, task, W, H){
+  let down=false, ox=0, oy=0, moved=false;
+  const dn=(cx,cy)=>{
+    down=true;moved=false;
+    ox=cx-parseFloat(el.style.left);
+    oy=cy-parseFloat(el.style.top);
+    el.style.animationPlayState='paused';
+    el.style.zIndex=20;
+  };
+  const mv=(cx,cy)=>{
+    if(!down) return;
+    const nx=cx-ox, ny=cy-oy;
+    if(Math.abs(nx-parseFloat(el.style.left))>3||Math.abs(ny-parseFloat(el.style.top))>3) moved=true;
+    el.style.left=nx+'px'; el.style.top=ny+'px';
+  };
+  const up=()=>{
+    if(!down) return; down=false;
+    el.style.animationPlayState='';
+    el.style.zIndex='';
+    if(moved){
+      el._dragged=true;
+      const t=tasks.find(t=>t.id===task.id);
+      if(t){t.pos={x:parseFloat(el.style.left),y:parseFloat(el.style.top)};save();}
+    }
+  };
+  el.addEventListener('mousedown',e=>{dn(e.clientX,e.clientY);e.preventDefault();});
+  document.addEventListener('mousemove',e=>mv(e.clientX,e.clientY));
+  document.addEventListener('mouseup',up);
+  el.addEventListener('touchstart',e=>{const t=e.touches[0];dn(t.clientX,t.clientY);},{passive:true});
+  el.addEventListener('touchmove',e=>{const t=e.touches[0];mv(t.clientX,t.clientY);e.preventDefault();},{passive:false});
+  el.addEventListener('touchend',up);
+}
+
+function addCloud(){
+  const title=document.getElementById('inp-title').value.trim();
+  if(!title){document.getElementById('inp-title').focus();return;}
+  const task={
+    id:Date.now(),title,
+    size:selSz,
+    color:document.getElementById('inp-color').value,
+    deadline:document.getElementById('inp-deadline').value.trim(),
+    clicks:0, pos:null
+  };
+  task.pos=randPos(SIZE_W[task.size],SIZE_H[task.size]);
+  tasks.push(task); save();
+  document.getElementById('canvas').appendChild(buildCloud(task));
+  updateStats();
+  document.getElementById('inp-title').value='';
+  document.getElementById('inp-deadline').value='';
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+function save(){
+  localStorage.setItem('cloud_tasks_v1',JSON.stringify(tasks));
+  localStorage.setItem('cloud_done_v1', JSON.stringify(done));
+}
+
+function renderDone(){
+  document.getElementById('done-items').innerHTML=
+    done.slice(0,25).map(d=>
+      `<div class="done-item">${escHtml(d.title)}${d.deadline?' · '+escHtml(d.deadline):''}</div>`
+    ).join('');
+}
+
+function updateStats(){
+  document.getElementById('s-active').textContent=tasks.length;
+  document.getElementById('s-done').textContent=done.length;
+}
+
+function escHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// seed sparkles
+function addSparkles(){
+  const positions=[[8,15],[22,78],[45,12],[60,88],[75,30],[88,65],[35,55],[92,20]];
+  positions.forEach(([l,t])=>{
+    const s=document.createElement('div');
+    s.className='sparkle';
+    const sz=3+Math.random()*4;
+    s.style.cssText=`
+      left:${l}%;top:${t}%;
+      width:${sz}px;height:${sz}px;
+      background:rgba(255,255,255,${0.5+Math.random()*0.4});
+      animation-delay:${(Math.random()*3).toFixed(1)}s;
+      animation-duration:${(2+Math.random()*2).toFixed(1)}s;
+    `;
+    document.body.appendChild(s);
+  });
+}
+
+function render(){
+  const canvas=document.getElementById('canvas');
+  canvas.innerHTML='';
+  tasks.forEach(task=>canvas.appendChild(buildCloud(task)));
+  renderDone(); updateStats();
+}
+
+document.getElementById('inp-title').addEventListener('keydown',e=>{
+  if(e.key==='Enter') addCloud();
+});
+
+addSparkles();
+render();
+</script>
+</body>
+</html>
